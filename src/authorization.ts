@@ -57,17 +57,17 @@ export function createAuthorization(
     if (activeDialog?.open) return
 
     const dialog = document.createElement('dialog')
-    dialog.className = 'bili-reveal-auth'
-    dialog.setAttribute('aria-labelledby', 'bili-reveal-auth-title')
+    dialog.className = 'bilireveal-auth'
+    dialog.setAttribute('aria-labelledby', 'bilireveal-auth-title')
 
     const header = document.createElement('header')
-    header.className = 'bili-reveal-auth__header'
+    header.className = 'bilireveal-auth__header'
     const heading = document.createElement('h2')
-    heading.className = 'bili-reveal-auth__title'
-    heading.id = 'bili-reveal-auth-title'
+    heading.className = 'bilireveal-auth__title'
+    heading.id = 'bilireveal-auth-title'
     heading.textContent = '扫码授权'
     const close = document.createElement('button')
-    close.className = 'bili-reveal-auth__close'
+    close.className = 'bilireveal-auth__close'
     close.type = 'button'
     close.autofocus = true
     close.textContent = '×'
@@ -75,12 +75,12 @@ export function createAuthorization(
     header.append(heading, close)
 
     const qrPanel = document.createElement('div')
-    qrPanel.className = 'bili-reveal-auth__qr'
+    qrPanel.className = 'bilireveal-auth__qr'
     const status = document.createElement('p')
-    status.className = 'bili-reveal-auth__status'
+    status.className = 'bilireveal-auth__status'
     status.setAttribute('role', 'status')
     const action = document.createElement('button')
-    action.className = 'bili-reveal-auth__action'
+    action.className = 'bilireveal-auth__action'
     action.type = 'button'
     dialog.append(header, qrPanel, status, action)
     document.body.append(dialog)

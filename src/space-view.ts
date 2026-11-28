@@ -23,7 +23,7 @@ export function createSpaceView() {
     if (!badge || badge.parentElement !== target) {
       clear()
       badge = document.createElement('span')
-      badge.dataset.biliRevealSpace = ''
+      badge.dataset.bilirevealSpace = ''
       badge.textContent = location
       target.append(badge)
     } else if (badge.textContent !== location) {
