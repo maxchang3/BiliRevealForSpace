@@ -98,7 +98,7 @@ function qrUrl(value: unknown): string {
     try {
       const url = new URL(value)
       if (url.origin === 'https://passport.bilibili.com' && !url.username && !url.password)
-        return value
+        return url.href
     } catch {
       // Treat a malformed URL like any other invalid passport response.
     }
