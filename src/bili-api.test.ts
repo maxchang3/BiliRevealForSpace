@@ -87,6 +87,15 @@ describe('B 站个人主页接口', () => {
     )
   })
 
+  it('trims surrounding whitespace from a stored credential', () => {
+    gm.storage.set('biliReveal.credential', {
+      accessToken: '  test-new-key \n',
+      refreshToken: '  ',
+      expiresAt: 123,
+    })
+    expect(loadCredential()).toEqual({ accessToken: 'test-new-key', expiresAt: 123 })
+  })
+
   it('can query with a key saved under the released spelling and after replacing it', async () => {
     gm.storage.set('aceess_key', 'test-old-key')
     const send = reply({ code: 0, data: { card: { mid: 2, space_tag_bottom: [locationTag] } } })

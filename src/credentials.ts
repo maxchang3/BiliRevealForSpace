@@ -7,19 +7,22 @@ const deviceKey = 'biliReveal.deviceId'
 
 export function loadCredential(): Credential | undefined {
   const saved = asRecord(GM_getValue<unknown>(credentialKey))
-  if (typeof saved?.accessToken === 'string' && saved.accessToken.trim()) {
+  const accessToken = typeof saved?.accessToken === 'string' ? saved.accessToken.trim() : ''
+  if (accessToken) {
+    const refreshToken =
+      typeof saved?.refreshToken === 'string' ? saved.refreshToken.trim() : undefined
     return {
-      accessToken: saved.accessToken,
-      refreshToken: typeof saved.refreshToken === 'string' ? saved.refreshToken : undefined,
+      accessToken,
+      refreshToken: refreshToken || undefined,
       expiresAt:
-        typeof saved.expiresAt === 'number' && Number.isFinite(saved.expiresAt)
+        typeof saved?.expiresAt === 'number' && Number.isFinite(saved.expiresAt)
           ? saved.expiresAt
           : undefined,
     }
   }
 
   const legacy = GM_getValue<unknown>('aceess_key')
-  if (typeof legacy === 'string' && legacy.trim()) return { accessToken: legacy }
+  if (typeof legacy === 'string' && legacy.trim()) return { accessToken: legacy.trim() }
 }
 
 export function saveCredential(credential: Credential) {
