@@ -7,7 +7,7 @@ const events: DiagnosticEvent[] = []
 const maxEvents = 50
 
 export function record(event: string, fields: Record<string, Field> = {}) {
-  const entry = { at: new Date().toISOString(), event, ...fields }
+  const entry: DiagnosticEvent = { ...fields, at: new Date().toISOString(), event }
   events.push(entry)
   if (events.length > maxEvents) events.shift()
   console.info('[BiliRevealForSpace]', entry)
