@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite-plus'
 import monkey from 'vite-plugin-monkey'
-import { compactNumericArrays } from './build/compact-numeric-arrays'
+import { compactLiteralLayout } from './build/compact-literal-layout'
 
 const userscriptFile = 'BiliRevealForSpace.user.js'
 
@@ -33,7 +33,7 @@ export default defineConfig({
         handler(_, bundle) {
           const script = Object.values(bundle).find(({ fileName }) => fileName === userscriptFile)
           if (script?.type !== 'chunk') this.error(`Expected userscript chunk ${userscriptFile}`)
-          script.code = compactNumericArrays(script.code)
+          script.code = compactLiteralLayout(script.code)
         },
       },
     },
