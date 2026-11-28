@@ -25,7 +25,7 @@ type Failure =
   | 'response'
   | 'rateLimited'
   | 'unsupported'
-type Response = Pick<
+type HttpResponse = Pick<
   GmResponseEvent<'json'>,
   'status' | 'response' | 'responseText' | 'responseHeaders'
 >
@@ -49,7 +49,7 @@ export class RequestFailure extends Error {
   }
 }
 
-export function failureMessage(error: unknown) {
+export function failureMessage(error: unknown): string {
   if (!(error instanceof RequestFailure)) return '脚本执行出错，请查看诊断信息'
   switch (error.kind) {
     case 'timeout':
@@ -68,12 +68,19 @@ export function failureMessage(error: unknown) {
       return '当前脚本管理器缺少跨域请求接口'
     case 'aborted':
       return '操作已取消'
+    default: {
+      const _exhaustive: never = error.kind
+      return _exhaustive
+    }
   }
 }
 
-function send(options: GmXmlhttpRequestOption<'json'>, signal?: AbortSignal): Promise<Response> {
+function send(
+  options: GmXmlhttpRequestOption<'json'>,
+  signal?: AbortSignal,
+): Promise<HttpResponse> {
   if (signal?.aborted) throw new RequestFailure('aborted')
-  const { promise, resolve, reject } = Promise.withResolvers<Response>()
+  const { promise, resolve, reject } = Promise.withResolvers<HttpResponse>()
   let handle: { abort(): void } | undefined
 
   const cleanup = () => {
@@ -93,7 +100,7 @@ function send(options: GmXmlhttpRequestOption<'json'>, signal?: AbortSignal): Pr
   signal?.addEventListener('abort', cancel, { once: true })
 
   const callbacks = {
-    onload: (response: Response) => {
+    onload: (response: HttpResponse) => {
       cleanup()
       resolve(response)
     },
@@ -127,6 +134,17 @@ function cooldownFor(headers: string): number {
   return Number.isFinite(delay) && delay > 0 ? delay : 60_000
 }
 
+function parseJsonRecord(text: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    const record = asRecord(parsed)
+    if (record) return record
+  } catch {
+    // Fall through to the response failure below.
+  }
+  throw new RequestFailure('response')
+}
+
 export async function request(
   endpoint: Endpoint,
   options: RequestOptions = {},
@@ -135,7 +153,7 @@ export async function request(
   const started = Date.now()
   let status: number | null = null
   let code: number | null = null
-  let outcome = 'ok'
+  let outcome: Failure | 'ok' | 'error' = 'ok'
 
   try {
     const cooldown = cooldowns.get(base.origin)
@@ -165,17 +183,12 @@ export async function request(
     if (status === 0) throw new RequestFailure('network')
     if (status < 200 || status >= 300) throw new RequestFailure('http', status)
 
-    let input: unknown = response.response
-    if (!asRecord(input)) {
-      try {
-        input = JSON.parse(typeof input === 'string' ? input : response.responseText)
-      } catch {
-        throw new RequestFailure('response')
-      }
-    }
-
-    const payload = asRecord(input)
-    if (!payload || typeof payload.code !== 'number') throw new RequestFailure('response')
+    const payload =
+      asRecord(response.response) ??
+      parseJsonRecord(
+        typeof response.response === 'string' ? response.response : response.responseText,
+      )
+    if (typeof payload.code !== 'number') throw new RequestFailure('response')
     code = payload.code
     if (rateLimitCodes.has(code)) {
       cooldowns.set(base.origin, Date.now() + cooldownFor(response.responseHeaders))
