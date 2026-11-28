@@ -2,8 +2,16 @@ import { md5 } from '@noble/hashes/legacy.js'
 import { record } from './diagnostics'
 import { asRecord, request, RequestFailure } from './transport'
 
-const spaceClient = { key: '1d8b6e7d45233436', secret: '560c52ccd288fed045859ed18bffd973' }
-const loginClient = { key: '783bbb7264451d82', secret: '2653583c8873dea268ab9386918b1d65' }
+type ApiClient = { key: string; secret: string }
+
+const spaceClient: ApiClient = {
+  key: '1d8b6e7d45233436',
+  secret: '560c52ccd288fed045859ed18bffd973',
+}
+const loginClient: ApiClient = {
+  key: '783bbb7264451d82',
+  secret: '2653583c8873dea268ab9386918b1d65',
+}
 const build = '6720300'
 const mobiApp = 'android'
 const textEncoder = new TextEncoder()
@@ -18,7 +26,7 @@ export type PollResult =
   | { state: 'waiting' | 'scanned' | 'expired' }
   | { state: 'authorized'; credential: Credential }
 
-function signParameters(parameters: Record<string, string>, client: typeof spaceClient): string {
+function signParameters(parameters: Record<string, string>, client: ApiClient): string {
   const timestamp = Math.floor(Date.now() / 1000)
   const query = new URLSearchParams({ ...parameters, appkey: client.key, ts: String(timestamp) })
   query.sort()
