@@ -9,7 +9,7 @@ function drawQr(text: string): HTMLCanvasElement {
   const scale = Math.max(2, Math.floor(280 / size))
   canvas.width = canvas.height = size * scale
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute('aria-label', 'B 站 App 授权二维码')
+  canvas.setAttribute('aria-label', '授权二维码')
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas unavailable')
   context.fillStyle = '#fff'
