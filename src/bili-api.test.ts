@@ -22,9 +22,23 @@ vi.mock('$', () => ({
 const api = createBiliApi('test-device')
 const locationTag = { type: 'location', title: 'IP属地：测试' }
 
+function gmResponse(payload: unknown): GmResponseEvent<'json'> {
+  return {
+    status: 200,
+    response: payload,
+    responseText: '',
+    responseHeaders: '',
+    readyState: 4,
+    responseXML: null,
+    statusText: 'OK',
+    finalUrl: '',
+    context: undefined,
+  }
+}
+
 function reply(payload: unknown) {
   return gm.request.mockImplementation((details) => {
-    const response = { status: 200, response: payload } as GmResponseEvent<'json'>
+    const response = gmResponse(payload)
     details.onload?.call(response, response)
     return { abort() {} }
   })
