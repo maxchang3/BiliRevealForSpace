@@ -3,7 +3,7 @@ import { qrLifetimeMs, qrPollIntervalMs, type BiliApi, type Credential } from '.
 import { record } from './diagnostics'
 import { failureMessage, RequestFailure } from './transport'
 
-function drawQr(text: string): HTMLCanvasElement {
+function drawQR(text: string): HTMLCanvasElement {
   const { data, size } = encode(text, { ecc: 'M', border: 4 })
   const canvas = document.createElement('canvas')
   const scale = Math.max(2, Math.floor(280 / size))
@@ -97,7 +97,7 @@ export function createAuthorization(
       if (qrPanel.hidden || state === 'saving') qrPanel.replaceChildren()
     }
 
-    async function requestQr() {
+    async function requestQR() {
       if (controller || !dialog.open) return
       const attempt = new AbortController()
       controller = attempt
@@ -108,14 +108,14 @@ export function createAuthorization(
       try {
         show('loading', '正在生成二维码…')
         record('auth.started')
-        const qr = await api.createQr(signal)
+        const QR = await api.createQR(signal)
         signal.throwIfAborted()
-        qrPanel.replaceChildren(drawQr(qr.url))
+        qrPanel.replaceChildren(drawQR(QR.url))
         show('waiting', '请使用哔哩哔哩 App 扫码')
 
         for (;;) {
           await waitToPoll(signal)
-          const result = await api.pollQr(qr.authCode, signal)
+          const result = await api.pollQR(QR.authCode, signal)
           signal.throwIfAborted()
           if (result.state === 'expired') {
             attempt.abort(expired)
@@ -156,7 +156,7 @@ export function createAuthorization(
     })
     action.addEventListener('click', () => {
       if (dialog.dataset.state === 'success') dialog.close()
-      else void requestQr()
+      else void requestQR()
     })
     dialog.addEventListener('cancel', () => controller?.abort())
     dialog.addEventListener(
@@ -176,6 +176,6 @@ export function createAuthorization(
       if (activeDialog === dialog) activeDialog = undefined
       throw error
     }
-    await requestQr()
+    await requestQR()
   }
 }

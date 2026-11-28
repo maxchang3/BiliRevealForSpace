@@ -13,7 +13,7 @@ export const qrPollIntervalMs = 2_000
 
 export type Credential = { accessToken: string; refreshToken?: string; expiresAt?: number }
 export type Verification = 'valid' | 'invalid'
-export type QrSession = { authCode: string; url: string }
+export type QRSession = { authCode: string; url: string }
 export type PollResult =
   | { state: 'waiting' | 'scanned' | 'expired' }
   | { state: 'authorized'; credential: Credential }
@@ -134,7 +134,7 @@ export function createBiliApi(deviceId: string) {
       return 'valid'
     },
 
-    async createQr(signal: AbortSignal): Promise<QrSession> {
+    async createQR(signal: AbortSignal): Promise<QRSession> {
       const body = signParameters(loginParameters, loginClient)
       const { code, data } = await request('qrStart', { body, headers, signal })
       if (code !== 0) throw new RequestFailure('api', code)
@@ -144,7 +144,7 @@ export function createBiliApi(deviceId: string) {
       return { authCode, url: qrUrl(payload?.url) }
     },
 
-    async pollQr(authCode: string, signal: AbortSignal): Promise<PollResult> {
+    async pollQR(authCode: string, signal: AbortSignal): Promise<PollResult> {
       const body = signParameters({ ...loginParameters, auth_code: authCode }, loginClient)
       const { code, data } = await request('qrPoll', { body, headers, signal })
       switch (code) {

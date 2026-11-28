@@ -112,7 +112,7 @@ describe('TV 扫码和请求状态', () => {
   it('retrieves a QR code using an anonymous passport request', async () => {
     const url = 'https://passport.bilibili.com/x/passport-tv-login/h5/qrcode/auth?auth_code=fixture'
     const send = reply({ code: 0, data: { url, auth_code: 'fixture' } })
-    await expect(api.createQr(new AbortController().signal)).resolves.toEqual({
+    await expect(api.createQR(new AbortController().signal)).resolves.toEqual({
       url,
       authCode: 'fixture',
     })
@@ -125,7 +125,7 @@ describe('TV 扫码和请求状态', () => {
     [86038, 'expired'],
   ])('maps passport code %i to %s', async (code, state) => {
     reply({ code, data: null })
-    await expect(api.pollQr('fixture', new AbortController().signal)).resolves.toEqual({ state })
+    await expect(api.pollQR('fixture', new AbortController().signal)).resolves.toEqual({ state })
   })
 
   it('reads credentials from the successful TV poll and leaves cookies out', async () => {
@@ -142,7 +142,7 @@ describe('TV 扫码和请求状态', () => {
         cookie_info: { cookies: ['not needed'] },
       },
     })
-    await expect(api.pollQr('fixture', new AbortController().signal)).resolves.toEqual({
+    await expect(api.pollQR('fixture', new AbortController().signal)).resolves.toEqual({
       state: 'authorized',
       credential: {
         accessToken: 'test-new-key',
@@ -168,7 +168,7 @@ describe('TV 扫码和请求状态', () => {
     const abort = vi.fn()
     gm.request.mockReturnValue({ abort })
     const controller = new AbortController()
-    const promise = expect(api.pollQr('fixture', controller.signal)).rejects.toMatchObject({
+    const promise = expect(api.pollQR('fixture', controller.signal)).rejects.toMatchObject({
       kind: 'aborted',
     })
     controller.abort()
@@ -177,7 +177,7 @@ describe('TV 扫码和请求状态', () => {
   })
 
   it('never sends a poll that was already cancelled', async () => {
-    await expect(api.pollQr('fixture', AbortSignal.abort())).rejects.toMatchObject({
+    await expect(api.pollQR('fixture', AbortSignal.abort())).rejects.toMatchObject({
       kind: 'aborted',
     })
     expect(gm.request).not.toHaveBeenCalled()
