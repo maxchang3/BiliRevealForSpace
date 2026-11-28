@@ -87,14 +87,16 @@ export function createAuthorization(
     activeDialog = dialog
 
     let controller: AbortController | undefined
+    let state: AuthorizationState | undefined
 
-    function show(state: AuthorizationState, message: string, canRetry = false) {
-      dialog.dataset.state = state
+    function show(next: AuthorizationState, message: string, canRetry = false) {
+      state = next
+      dialog.dataset.state = next
       status.textContent = message
-      action.hidden = state !== 'success' && !canRetry
-      action.textContent = state === 'success' ? '完成' : '重新获取二维码'
-      qrPanel.hidden = state === 'success' || state === 'expired' || state === 'error'
-      if (qrPanel.hidden || state === 'saving') qrPanel.replaceChildren()
+      action.hidden = next !== 'success' && !canRetry
+      action.textContent = next === 'success' ? '完成' : '重新获取二维码'
+      qrPanel.hidden = next === 'success' || next === 'expired' || next === 'error'
+      if (qrPanel.hidden || next === 'saving') qrPanel.replaceChildren()
     }
 
     async function requestQR() {
@@ -130,7 +132,7 @@ export function createAuthorization(
             show('success', message)
             return
           }
-          if (result.state === 'scanned' && dialog.dataset.state !== 'scanned') {
+          if (result.state === 'scanned' && state !== 'scanned') {
             show('scanned', '已扫码，请在 B 站 App 确认')
           }
         }
@@ -155,7 +157,7 @@ export function createAuthorization(
       dialog.close()
     })
     action.addEventListener('click', () => {
-      if (dialog.dataset.state === 'success') dialog.close()
+      if (state === 'success') dialog.close()
       else void requestQR()
     })
     dialog.addEventListener('cancel', () => controller?.abort())
