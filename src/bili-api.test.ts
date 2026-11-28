@@ -1,6 +1,6 @@
 import type { GmAbortHandle, GmResponseEvent, GmXmlhttpRequestOption } from '$'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createBiliApi } from './bili-api'
+import { createBiliAPI } from './bili-api'
 import { loadCredential, saveCredential } from './credentials'
 
 const gm = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock('$', () => ({
   GM: { xmlHttpRequest: gm.asyncRequest },
 }))
 
-const api = createBiliApi('test-device')
+const api = createBiliAPI('test-device')
 const locationTag = { type: 'location', title: 'IP属地：测试' }
 
 function gmResponse(payload: unknown): GmResponseEvent<'json'> {

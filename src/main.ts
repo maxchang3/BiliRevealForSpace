@@ -1,7 +1,7 @@
 import { GM, GM_registerMenuCommand, GM_setClipboard } from '$'
 import { createAuthorization } from './authorization'
-import { createBiliApi, type Credential, type Verification } from './bili-api'
-import { getDeviceId, loadCredential, saveCredential } from './credentials'
+import { createBiliAPI, type Credential, type Verification } from './bili-api'
+import { getDeviceID, loadCredential, saveCredential } from './credentials'
 import { diagnosticReport, record } from './diagnostics'
 import { createSpaceView, currentVmid } from './space-view'
 import { failureMessage, RequestFailure } from './transport'
@@ -17,13 +17,13 @@ type Page = {
   mounted: boolean
 }
 
-const api = createBiliApi(getDeviceId())
+const api = createBiliAPI(getDeviceID())
 const view = createSpaceView()
 let credential = loadCredential()
 let page: Page | undefined
 let verification: { key: string; until: number; pending: Promise<Verification> } | undefined
 let scheduledFrame: number | undefined
-const verificationTtlMs = 5 * 60_000
+const verificationTTLMs = 5 * 60_000
 
 record('script.started', { hasCredential: Boolean(credential) })
 
@@ -31,7 +31,7 @@ function verify(accessToken: string) {
   if (verification?.key === accessToken && verification.until > Date.now())
     return verification.pending
   const pending = api.verifyCredential(accessToken)
-  const query = { key: accessToken, until: Date.now() + verificationTtlMs, pending }
+  const query = { key: accessToken, until: Date.now() + verificationTTLMs, pending }
   verification = query
   void pending.then(
     (state) => record('credential.checked', { state }),

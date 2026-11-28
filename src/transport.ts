@@ -25,7 +25,7 @@ type Failure =
   | 'response'
   | 'rateLimited'
   | 'unsupported'
-type HttpResponse = Pick<
+type HTTPResponse = Pick<
   GmResponseEvent<'json'>,
   'status' | 'response' | 'responseText' | 'responseHeaders'
 >
@@ -78,9 +78,9 @@ export function failureMessage(error: unknown): string {
 function send(
   options: GmXmlhttpRequestOption<'json'>,
   signal?: AbortSignal,
-): Promise<HttpResponse> {
+): Promise<HTTPResponse> {
   if (signal?.aborted) throw new RequestFailure('aborted')
-  const { promise, resolve, reject } = Promise.withResolvers<HttpResponse>()
+  const { promise, resolve, reject } = Promise.withResolvers<HTTPResponse>()
   let handle: { abort(): void } | undefined
 
   const cleanup = () => {
@@ -100,7 +100,7 @@ function send(
   signal?.addEventListener('abort', cancel, { once: true })
 
   const callbacks = {
-    onload: (response: HttpResponse) => {
+    onload: (response: HTTPResponse) => {
       cleanup()
       resolve(response)
     },
@@ -134,7 +134,7 @@ function cooldownFor(headers: string): number {
   return Number.isFinite(delay) && delay > 0 ? delay : 60_000
 }
 
-function parseJsonRecord(text: string): Record<string, unknown> {
+function parseJSONRecord(text: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(text)
     const record = asRecord(parsed)
@@ -185,7 +185,7 @@ export async function request(
 
     const payload =
       asRecord(response.response) ??
-      parseJsonRecord(
+      parseJSONRecord(
         typeof response.response === 'string' ? response.response : response.responseText,
       )
     if (typeof payload.code !== 'number') throw new RequestFailure('response')

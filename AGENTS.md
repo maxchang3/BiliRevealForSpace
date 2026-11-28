@@ -3,6 +3,7 @@
 - Maintain backward compatibility only for released versions. For unreleased versions, remove obsolete paths instead of adding compatibility layers, fallbacks, or migrations. Choose the simplest implementation that fully meets current requirements; avoid speculative abstractions, configuration, and indirection.
 - Grow the system incrementally. Start with the smallest version that works end to end, then build new capabilities on top of a working product. Never trade a working product for unfinished complexity.
 - Write idiomatic, type-safe TypeScript using established library patterns. Keep components modular and concerns clearly separated.
+- Keep initialisms uppercase inside names, but let the first word follow the identifier's case: `qrURL`/`getDeviceID` for functions and variables, `QRURL`/`QRSession`/`APIClient` for types. Unit suffixes stay camelCase (`timeoutMs`).
 - Before non-trivial implementation decisions, use the GitHub CLI (gh) to search for established libraries, existing implementations, and community best practices. Prefer mature, well-maintained solutions when they reduce complexity or improve reliability.
 - A test should protect observable behavior or a meaningful invariant, not merely confirm the implementation.
 - Create atomic, semantically meaningful commits following the repository's Conventional Commits style.

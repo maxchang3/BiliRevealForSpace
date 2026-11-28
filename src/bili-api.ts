@@ -2,13 +2,13 @@ import { md5 } from '@noble/hashes/legacy.js'
 import { record } from './diagnostics'
 import { asRecord, request, RequestFailure } from './transport'
 
-type ApiClient = { key: string; secret: string }
+type APIClient = { key: string; secret: string }
 
-const spaceClient: ApiClient = {
+const spaceClient: APIClient = {
   key: '1d8b6e7d45233436',
   secret: '560c52ccd288fed045859ed18bffd973',
 }
-const loginClient: ApiClient = {
+const loginClient: APIClient = {
   key: '783bbb7264451d82',
   secret: '2653583c8873dea268ab9386918b1d65',
 }
@@ -26,7 +26,7 @@ export type PollResult =
   | { state: 'waiting' | 'scanned' | 'expired' }
   | { state: 'authorized'; credential: Credential }
 
-function signParameters(parameters: Record<string, string>, client: ApiClient): string {
+function signParameters(parameters: Record<string, string>, client: APIClient): string {
   const timestamp = Math.floor(Date.now() / 1000)
   const query = new URLSearchParams({ ...parameters, appkey: client.key, ts: String(timestamp) })
   query.sort()
@@ -57,15 +57,15 @@ function parseSpace(data: unknown, vmid: string): string | undefined {
     record('space.response', { card: false })
     throw new RequestFailure('response')
   }
-  const returnedUid = uid(card.mid)
+  const returnedUID = uid(card.mid)
   const groups = [card.space_tag, card.space_tag_bottom]
   record('space.response', {
     card: true,
-    uidMatches: returnedUid === undefined ? null : returnedUid === vmid,
+    uidMatches: returnedUID === undefined ? null : returnedUID === vmid,
     spaceTag: describeTags(groups[0]),
     spaceTagBottom: describeTags(groups[1]),
   })
-  if (card.mid != null && returnedUid !== vmid) throw new RequestFailure('response')
+  if (card.mid != null && returnedUID !== vmid) throw new RequestFailure('response')
   for (const group of groups) {
     if (!Array.isArray(group)) continue
     for (const item of group) {
@@ -93,7 +93,7 @@ function readCredential(data: unknown): Credential {
   return { accessToken, refreshToken: nonEmptyText(token?.refresh_token), expiresAt }
 }
 
-function qrUrl(value: unknown): string {
+function qrURL(value: unknown): string {
   if (typeof value === 'string') {
     try {
       const url = new URL(value)
@@ -106,17 +106,17 @@ function qrUrl(value: unknown): string {
   throw new RequestFailure('response')
 }
 
-export function createBiliApi(deviceId: string) {
+export function createBiliAPI(deviceID: string) {
   const headers = {
     'user-agent':
       'Mozilla/5.0 BiliDroid/6.72.0 os/android model/XQ-CT72 mobi_app/android build/6720300 channel/bilih5 innerVer/6720310 osVer/12 network/2',
-    buvid: deviceId,
+    buvid: deviceID,
   }
   const loginParameters = {
     build,
     c_locale: 'zh-Hans_CN',
     channel: 'website',
-    local_id: deviceId,
+    local_id: deviceID,
     mobi_app: mobiApp,
     platform: 'android',
     s_locale: 'zh-Hans_CN',
@@ -149,7 +149,7 @@ export function createBiliApi(deviceId: string) {
       const payload = asRecord(data)
       const authCode = nonEmptyText(payload?.auth_code)
       if (!authCode) throw new RequestFailure('response')
-      return { authCode, url: qrUrl(payload?.url) }
+      return { authCode, url: qrURL(payload?.url) }
     },
 
     async pollQR(authCode: string, signal: AbortSignal): Promise<PollResult> {
@@ -171,4 +171,4 @@ export function createBiliApi(deviceId: string) {
   }
 }
 
-export type BiliApi = ReturnType<typeof createBiliApi>
+export type BiliAPI = ReturnType<typeof createBiliAPI>

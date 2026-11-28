@@ -33,7 +33,7 @@ export function saveCredential(credential: Credential) {
   })
 }
 
-export function getDeviceId() {
+export function getDeviceID() {
   const stored = GM_getValue<unknown>(deviceKey)
   if (typeof stored === 'string' && /^XX[0-9A-F]{35}$/.test(stored)) return stored
 

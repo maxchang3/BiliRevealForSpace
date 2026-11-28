@@ -1,5 +1,5 @@
 import { encode } from 'uqr'
-import { qrLifetimeMs, qrPollIntervalMs, type BiliApi, type Credential } from './bili-api'
+import { qrLifetimeMs, qrPollIntervalMs, type BiliAPI, type Credential } from './bili-api'
 import { record } from './diagnostics'
 import { failureMessage, RequestFailure } from './transport'
 
@@ -48,7 +48,7 @@ type AuthorizationState =
   | 'error'
 
 export function createAuthorization(
-  api: BiliApi,
+  api: BiliAPI,
   onAuthorized: (credential: Credential) => Promise<string>,
 ) {
   let activeDialog: HTMLDialogElement | undefined
