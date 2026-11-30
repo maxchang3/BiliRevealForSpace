@@ -132,14 +132,24 @@ describe('B 站个人主页接口', () => {
 })
 
 describe('TV 扫码和请求状态', () => {
-  it('retrieves a QR code using an anonymous passport request', async () => {
+  it('uses the same current Android build to request and poll a QR code', async () => {
     const url = 'https://passport.bilibili.com/x/passport-tv-login/h5/qrcode/auth?auth_code=fixture'
-    const send = reply({ code: 0, data: { url, auth_code: 'fixture' } })
-    await expect(api.createQR(new AbortController().signal)).resolves.toEqual({
-      url,
-      authCode: 'fixture',
-    })
-    expect(send.mock.calls[0]?.[0]).toMatchObject({ method: 'POST', anonymous: true })
+    const { signal } = new AbortController()
+    reply({ code: 0, data: { url, auth_code: 'fixture' } })
+    const qr = await api.createQR(signal)
+    expect(qr).toEqual({ url, authCode: 'fixture' })
+
+    reply({ code: 86039 })
+    await expect(api.pollQR(qr.authCode, signal)).resolves.toEqual({ state: 'waiting' })
+
+    expect(gm.request).toHaveBeenCalledTimes(2)
+    for (const [details] of gm.request.mock.calls) {
+      expect(details).toMatchObject({ method: 'POST', anonymous: true })
+      assert(typeof details.data === 'string')
+      const build = new URLSearchParams(details.data).get('build')
+      expect(build).toBe('9210300')
+      expect(details.headers?.['user-agent']).toContain(` build/${build} `)
+    }
   })
 
   it.each([

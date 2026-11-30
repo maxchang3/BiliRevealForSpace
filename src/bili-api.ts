@@ -12,7 +12,8 @@ const loginClient: APIClient = {
   key: '783bbb7264451d82',
   secret: '2653583c8873dea268ab9386918b1d65',
 }
-const build = '6720300'
+const spaceBuild = '6720300'
+const qrBuild = '9210300'
 const mobiApp = 'android'
 const textEncoder = new TextEncoder()
 
@@ -108,12 +109,15 @@ function qrURL(value: unknown): string {
 
 export function createBiliAPI(deviceID: string) {
   const headers = {
-    'user-agent':
-      'Mozilla/5.0 BiliDroid/6.72.0 os/android model/XQ-CT72 mobi_app/android build/6720300 channel/bilih5 innerVer/6720310 osVer/12 network/2',
+    'user-agent': `Mozilla/5.0 BiliDroid/6.72.0 os/android model/XQ-CT72 mobi_app/android build/${spaceBuild} channel/bilih5 innerVer/6720310 osVer/12 network/2`,
     buvid: deviceID,
   }
-  const loginParameters = {
-    build,
+  const qrHeaders = {
+    'user-agent': `Mozilla/5.0 BiliDroid/9.21.0 os/android model/XQ-CT72 mobi_app/android build/${qrBuild} channel/bilih5 innerVer/9210310 osVer/12 network/2`,
+    buvid: deviceID,
+  }
+  const qrParameters = {
+    build: qrBuild,
     c_locale: 'zh-Hans_CN',
     channel: 'website',
     local_id: deviceID,
@@ -125,7 +129,7 @@ export function createBiliAPI(deviceID: string) {
   return {
     async getLocation(vmid: string, accessToken: string, signal?: AbortSignal) {
       const query = signParameters(
-        { access_key: accessToken, build, mobi_app: mobiApp, vmid },
+        { access_key: accessToken, build: spaceBuild, mobi_app: mobiApp, vmid },
         spaceClient,
       )
       const { code, data } = await request('space', { query, headers, signal })
@@ -143,8 +147,8 @@ export function createBiliAPI(deviceID: string) {
     },
 
     async createQR(signal: AbortSignal): Promise<QRSession> {
-      const body = signParameters(loginParameters, loginClient)
-      const { code, data } = await request('qrStart', { body, headers, signal })
+      const body = signParameters(qrParameters, loginClient)
+      const { code, data } = await request('qrStart', { body, headers: qrHeaders, signal })
       if (code !== 0) throw new RequestFailure('api', code)
       const payload = asRecord(data)
       const authCode = nonEmptyText(payload?.auth_code)
@@ -153,8 +157,8 @@ export function createBiliAPI(deviceID: string) {
     },
 
     async pollQR(authCode: string, signal: AbortSignal): Promise<PollResult> {
-      const body = signParameters({ ...loginParameters, auth_code: authCode }, loginClient)
-      const { code, data } = await request('qrPoll', { body, headers, signal })
+      const body = signParameters({ ...qrParameters, auth_code: authCode }, loginClient)
+      const { code, data } = await request('qrPoll', { body, headers: qrHeaders, signal })
       switch (code) {
         case 0:
           return { state: 'authorized', credential: readCredential(data) }
