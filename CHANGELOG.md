@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/maxchang3/BiliRevealForSpace/compare/v0.1.0...v0.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* update Android metadata for QR authorization ([46188ea](https://github.com/maxchang3/BiliRevealForSpace/commit/46188eae0e16a2cb78e784a04c5676c34f08a684))
+
 ## [0.1.0](https://github.com/maxchang3/BiliRevealForSpace/compare/v0.0.1...v0.1.0) (2026-11-29)
 
 ### Bug Fixes
