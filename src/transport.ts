@@ -1,4 +1,4 @@
-import { GM, GM_xmlhttpRequest, type GmResponseEvent, type GmXmlhttpRequestOption } from '$'
+import { GM_xmlhttpRequest, type GmResponseEvent, type GmXmlhttpRequestOption } from '$'
 import { record } from './diagnostics'
 
 const sites = {
@@ -25,13 +25,9 @@ type Failure =
   | 'response'
   | 'rateLimited'
   | 'unsupported'
-type HTTPResponse = Pick<
-  GmResponseEvent<'json'>,
-  'status' | 'response' | 'responseText' | 'responseHeaders'
->
+type HTTPResponse = Pick<GmResponseEvent<'json'>, 'status' | 'response' | 'responseText'>
 
 const timeoutMs = 10_000
-const cooldowns = new Map<string, number>()
 const rateLimitCodes = new Set([-352, -412, -799])
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -79,59 +75,48 @@ function send(
   options: GmXmlhttpRequestOption<'json'>,
   signal?: AbortSignal,
 ): Promise<HTTPResponse> {
-  if (signal?.aborted) throw new RequestFailure('aborted')
-  const { promise, resolve, reject } = Promise.withResolvers<HTTPResponse>()
-  let handle: { abort(): void } | undefined
+  if (signal?.aborted) return Promise.reject(new RequestFailure('aborted'))
+  return new Promise((resolve, reject) => {
+    let handle: { abort?(): void } | undefined
 
-  const cleanup = () => {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', cancel)
-  }
-  const fail = (kind: Failure) => {
-    cleanup()
-    reject(new RequestFailure(kind))
-  }
-  const stop = (kind: 'aborted' | 'timeout') => {
-    fail(kind)
-    handle?.abort()
-  }
-  const cancel = () => stop('aborted')
-  const timer = setTimeout(() => stop('timeout'), timeoutMs)
-  signal?.addEventListener('abort', cancel, { once: true })
-
-  const callbacks = {
-    onload: (response: HTTPResponse) => {
-      cleanup()
-      resolve(response)
-    },
-    onerror: () => fail('network'),
-    ontimeout: () => fail('timeout'),
-    onabort: () => fail('aborted'),
-  }
-  const request = { ...options, ...callbacks, anonymous: true, timeout: timeoutMs }
-  try {
-    if (typeof GM_xmlhttpRequest === 'function') {
-      handle = GM_xmlhttpRequest(request)
-    } else if (typeof GM?.xmlHttpRequest === 'function') {
-      const pending = GM.xmlHttpRequest(request)
-      handle = pending
-      void pending.then(callbacks.onload, callbacks.onerror)
-    } else {
-      fail('unsupported')
+    const cleanup = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
     }
-  } catch {
-    fail('network')
-  }
-  return promise
-}
+    const fail = (kind: Failure) => {
+      cleanup()
+      reject(new RequestFailure(kind))
+    }
+    const stop = (kind: 'aborted' | 'timeout') => {
+      fail(kind)
+      handle?.abort?.()
+    }
+    const cancel = () => stop('aborted')
+    const timer = setTimeout(() => stop('timeout'), timeoutMs)
+    signal?.addEventListener('abort', cancel, { once: true })
 
-function cooldownFor(headers: string): number {
-  const retryAfter = /^retry-after:\s*([^\r\n]+)/im.exec(headers)?.[1]?.trim()
-  if (!retryAfter) return 60_000
-  const delay = /^\d+$/.test(retryAfter)
-    ? Number(retryAfter) * 1000
-    : Date.parse(retryAfter) - Date.now()
-  return Number.isFinite(delay) && delay > 0 ? delay : 60_000
+    if (typeof GM_xmlhttpRequest !== 'function') {
+      fail('unsupported')
+      return
+    }
+
+    try {
+      handle = GM_xmlhttpRequest({
+        ...options,
+        onload: (response: HTTPResponse) => {
+          cleanup()
+          resolve(response)
+        },
+        onerror: () => fail('network'),
+        ontimeout: () => fail('timeout'),
+        onabort: () => fail('aborted'),
+        anonymous: true,
+        timeout: timeoutMs,
+      })
+    } catch {
+      fail('network')
+    }
+  })
 }
 
 function parseJSONRecord(text: string): Record<string, unknown> {
@@ -149,19 +134,17 @@ export async function request(
   endpoint: Endpoint,
   options: RequestOptions = {},
 ): Promise<RequestResult> {
-  const base = new URL(sites[endpoint])
+  const url = sites[endpoint]
   const started = Date.now()
   let status: number | null = null
   let code: number | null = null
   let outcome: Failure | 'ok' | 'error' = 'ok'
 
   try {
-    const cooldown = cooldowns.get(base.origin)
-    if (cooldown && cooldown > started) throw new RequestFailure('rateLimited')
     const response = await send(
       {
         method: options.body === undefined ? 'GET' : 'POST',
-        url: options.query ? `${base.href}?${options.query}` : base.href,
+        url: options.query ? `${url}?${options.query}` : url,
         data: options.body,
         headers:
           options.body === undefined
@@ -176,10 +159,7 @@ export async function request(
     )
 
     status = response.status
-    if (status === 412 || status === 429) {
-      cooldowns.set(base.origin, Date.now() + cooldownFor(response.responseHeaders))
-      throw new RequestFailure('rateLimited', status)
-    }
+    if (status === 412 || status === 429) throw new RequestFailure('rateLimited', status)
     if (status === 0) throw new RequestFailure('network')
     if (status < 200 || status >= 300) throw new RequestFailure('http', status)
 
@@ -190,10 +170,7 @@ export async function request(
       )
     if (typeof payload.code !== 'number') throw new RequestFailure('response')
     code = payload.code
-    if (rateLimitCodes.has(code)) {
-      cooldowns.set(base.origin, Date.now() + cooldownFor(response.responseHeaders))
-      throw new RequestFailure('rateLimited', code)
-    }
+    if (rateLimitCodes.has(code)) throw new RequestFailure('rateLimited', code)
     return { code, data: payload.data }
   } catch (error) {
     outcome = error instanceof RequestFailure ? error.kind : 'error'

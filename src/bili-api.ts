@@ -20,7 +20,7 @@ const textEncoder = new TextEncoder()
 export const qrLifetimeMs = 180_000
 export const qrPollIntervalMs = 2_000
 
-export type Credential = { accessToken: string; refreshToken?: string; expiresAt?: number }
+export type Credential = { accessToken: string; expiresAt?: number }
 export type Verification = 'valid' | 'invalid'
 export type QRSession = { authCode: string; url: string }
 export type PollResult =
@@ -33,8 +33,7 @@ function signParameters(parameters: Record<string, string>, client: APIClient): 
   query.sort()
   const encoded = query.toString()
   const digest = md5(textEncoder.encode(encoded + client.secret))
-  const signature =
-    digest.toHex?.() ?? Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const signature = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
   return `${encoded}&sign=${signature}`
 }
 
@@ -91,7 +90,7 @@ function readCredential(data: unknown): Credential {
     typeof expiresIn === 'number' && Number.isSafeInteger(expiresIn) && expiresIn > 0
       ? Date.now() + expiresIn * 1000
       : undefined
-  return { accessToken, refreshToken: nonEmptyText(token?.refresh_token), expiresAt }
+  return { accessToken, expiresAt }
 }
 
 function qrURL(value: unknown): string {

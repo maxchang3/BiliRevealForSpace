@@ -1,4 +1,4 @@
-import { GM, GM_registerMenuCommand, GM_setClipboard } from '$'
+import { GM_registerMenuCommand, GM_setClipboard } from '$'
 import { createAuthorization } from './authorization'
 import { createBiliAPI, type Credential, type Verification } from './bili-api'
 import { getDeviceID, loadCredential, saveCredential } from './credentials'
@@ -21,22 +21,23 @@ const api = createBiliAPI(getDeviceID())
 const view = createSpaceView()
 let credential = loadCredential()
 let page: Page | undefined
-let verification: { key: string; until: number; pending: Promise<Verification> } | undefined
+let verifying: { key: string; pending: Promise<Verification> } | undefined
 let scheduledFrame: number | undefined
-const verificationTTLMs = 5 * 60_000
 
 record('script.started', { hasCredential: Boolean(credential) })
 
-function verify(accessToken: string) {
-  if (verification?.key === accessToken && verification.until > Date.now())
-    return verification.pending
+function verify(accessToken: string): Promise<Verification> {
+  if (verifying?.key === accessToken) return verifying.pending
   const pending = api.verifyCredential(accessToken)
-  const query = { key: accessToken, until: Date.now() + verificationTTLMs, pending }
-  verification = query
+  const query = { key: accessToken, pending }
+  verifying = query
   void pending.then(
-    (state) => record('credential.checked', { state }),
+    (state) => {
+      if (verifying === query) verifying = undefined
+      record('credential.checked', { state })
+    },
     () => {
-      if (verification === query) verification = undefined
+      if (verifying === query) verifying = undefined
       record('credential.checked', { state: 'unknown' })
     },
   )
@@ -112,11 +113,8 @@ function updatePage(force = false): Promise<ProfileResult> {
 const authorize = createAuthorization(api, async (replacement) => {
   saveCredential(replacement)
   credential = replacement
-  verification = undefined
-  record('credential.saved', {
-    hasRefresh: Boolean(credential.refreshToken),
-    hasExpiry: credential.expiresAt !== undefined,
-  })
+  verifying = undefined
+  record('credential.saved', { hasExpiry: credential.expiresAt !== undefined })
   const result = await updatePage(true)
   return result.message
 })
@@ -141,10 +139,6 @@ function registerMenu(label: string, handler: () => void | Promise<void>) {
   try {
     if (typeof GM_registerMenuCommand === 'function') {
       GM_registerMenuCommand(label, run)
-    } else if (typeof GM?.registerMenuCommand === 'function') {
-      void Promise.resolve(GM.registerMenuCommand(label, run)).catch(() =>
-        record('menu.unavailable'),
-      )
     } else {
       record('menu.unavailable')
     }
@@ -190,7 +184,7 @@ document.addEventListener('visibilitychange', () => {
     latest?.expiresAt !== credential?.expiresAt
   ) {
     credential = latest
-    verification = undefined
+    verifying = undefined
     void updatePage(true)
   }
 })

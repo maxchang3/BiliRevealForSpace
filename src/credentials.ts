@@ -9,11 +9,8 @@ export function loadCredential(): Credential | undefined {
   const saved = asRecord(GM_getValue<unknown>(credentialKey))
   const accessToken = typeof saved?.accessToken === 'string' ? saved.accessToken.trim() : ''
   if (accessToken) {
-    const refreshToken =
-      typeof saved?.refreshToken === 'string' ? saved.refreshToken.trim() : undefined
     return {
       accessToken,
-      refreshToken: refreshToken || undefined,
       expiresAt:
         typeof saved?.expiresAt === 'number' && Number.isFinite(saved.expiresAt)
           ? saved.expiresAt
@@ -28,7 +25,6 @@ export function loadCredential(): Credential | undefined {
 export function saveCredential(credential: Credential) {
   GM_setValue(credentialKey, {
     accessToken: credential.accessToken,
-    refreshToken: credential.refreshToken ?? null,
     expiresAt: credential.expiresAt ?? null,
   })
 }

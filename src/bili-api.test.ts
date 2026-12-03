@@ -6,17 +6,15 @@ import { loadCredential, saveCredential } from './credentials'
 const gm = vi.hoisted(() => ({
   storage: new Map<string, unknown>(),
   request: vi.fn<(details: GmXmlhttpRequestOption<'json'>) => GmAbortHandle>(),
-  asyncRequest: vi.fn(),
-  callbackAvailable: true,
+  requestAvailable: true,
 }))
 
 vi.mock('$', () => ({
   GM_getValue: (key: string) => gm.storage.get(key),
   GM_setValue: (key: string, value: unknown) => gm.storage.set(key, value),
   get GM_xmlhttpRequest() {
-    return gm.callbackAvailable ? gm.request : undefined
+    return gm.requestAvailable ? gm.request : undefined
   },
-  GM: { xmlHttpRequest: gm.asyncRequest },
 }))
 
 const api = createBiliAPI('test-device')
@@ -47,8 +45,7 @@ function reply(payload: unknown) {
 beforeEach(() => {
   gm.storage.clear()
   gm.request.mockReset()
-  gm.asyncRequest.mockReset()
-  gm.callbackAvailable = true
+  gm.requestAvailable = true
   vi.spyOn(console, 'info').mockImplementation(() => {})
 })
 
@@ -119,7 +116,6 @@ describe('B 站个人主页接口', () => {
     await api.getLocation('2', legacy.accessToken)
     saveCredential({
       accessToken: 'test-new-key',
-      refreshToken: 'test-refresh-key',
       expiresAt: 123,
     })
     const replacement = loadCredential()
@@ -179,7 +175,6 @@ describe('TV 扫码和请求状态', () => {
       state: 'authorized',
       credential: {
         accessToken: 'test-new-key',
-        refreshToken: 'test-refresh-key',
         expiresAt: 190_000,
       },
     })
@@ -216,9 +211,31 @@ describe('TV 扫码和请求状态', () => {
     expect(gm.request).not.toHaveBeenCalled()
   })
 
-  it('falls back to the promise-based GM API', async () => {
-    gm.callbackAvailable = false
-    gm.asyncRequest.mockResolvedValue({ status: 200, responseText: '{"code":0,"data":{"mid":2}}' })
-    await expect(api.verifyCredential('test-key')).resolves.toBe('valid')
+  it('reports unsupported when GM_xmlhttpRequest is unavailable', async () => {
+    gm.requestAvailable = false
+    await expect(api.verifyCredential('test-key')).rejects.toMatchObject({ kind: 'unsupported' })
+  })
+
+  it('reports rate-limited responses without blocking a subsequent retry', async () => {
+    gm.request
+      .mockImplementationOnce((details) => {
+        const response = { ...gmResponse(null), status: 429 }
+        details.onload?.call(response, response)
+        return { abort() {} }
+      })
+      .mockImplementationOnce((details) => {
+        const response = gmResponse({
+          code: 0,
+          data: { card: { mid: 2, space_tag: [locationTag] } },
+        })
+        details.onload?.call(response, response)
+        return { abort() {} }
+      })
+
+    await expect(api.getLocation('2', 'test-key')).rejects.toMatchObject({
+      kind: 'rateLimited',
+      code: 429,
+    })
+    await expect(api.getLocation('2', 'test-key')).resolves.toBe(locationTag.title)
   })
 })
