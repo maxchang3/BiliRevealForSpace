@@ -7,24 +7,34 @@ import { createSpaceView, currentVmid } from './space-view'
 import { failureMessage, RequestFailure } from './transport'
 import './ui.css'
 
-type ProfileResult = { message: string; location?: string }
+type LookupSource = 'automatic' | 'retry' | 'manual' | 'authorization' | 'credentialChanged'
+type ProfileResult = { message: string; location?: string; retry?: boolean }
 type Page = {
   vmid: string
   credential: Credential
   controller: AbortController
   result?: ProfileResult
   pending?: Promise<ProfileResult>
+  retryTimer?: ReturnType<typeof setTimeout>
   mounted: boolean
 }
 
 const api = createBiliAPI(getDeviceID())
 const view = createSpaceView()
+const profileRetryDelayMs = 1_500
 let credential = loadCredential()
 let page: Page | undefined
+let waitingVmid: string | undefined
 let verifying: { key: string; pending: Promise<Verification> } | undefined
-let scheduledFrame: number | undefined
+let scheduledUpdate: ReturnType<typeof setTimeout> | undefined
 
-record('script.started', { hasCredential: Boolean(credential) })
+record('script.started', {
+  hasCredential: Boolean(credential),
+  hasVmid: Boolean(currentVmid()),
+  readyState: document.readyState,
+  visibility: document.visibilityState,
+  ...view.snapshot(),
+})
 
 function verify(accessToken: string): Promise<Verification> {
   if (verifying?.key === accessToken) return verifying.pending
@@ -56,13 +66,22 @@ async function queryProfile(state: Page): Promise<ProfileResult> {
     try {
       const validity = await verify(credential.accessToken)
       if (validity === 'invalid') return { message: '授权已失效，请从脚本菜单重新扫码。' }
-      return { message: '授权有效，本次主页查询未返回属地。' }
+      return { message: '授权有效，本次主页查询未返回属地。', retry: true }
     } catch {
-      return { message: '本次主页查询未返回属地，暂时无法确认授权状态。' }
+      return { message: '本次主页查询未返回属地，暂时无法确认授权状态。', retry: true }
     }
   } catch (error) {
-    if (error instanceof RequestFailure && error.kind === 'api' && error.code === -101) {
-      return { message: '主页接口要求登录，请从脚本菜单重新扫码。' }
+    if (error instanceof RequestFailure) {
+      if (error.kind === 'api' && error.code === -101) {
+        return { message: '主页接口要求登录，请从脚本菜单重新扫码。' }
+      }
+      if (
+        error.kind === 'network' ||
+        error.kind === 'timeout' ||
+        (error.kind === 'http' && (error.code ?? 0) >= 500)
+      ) {
+        return { message: failureMessage(error), retry: true }
+      }
     }
     return { message: failureMessage(error) }
   }
@@ -72,25 +91,41 @@ function renderPage(state: Page) {
   if (page !== state || currentVmid() !== state.vmid || !state.result?.location) return
   const layout = view.show(state.result.location)
   if (!state.mounted && layout) record('page.mounted', { layout })
+  if (state.mounted && !layout) record('page.unmounted', view.snapshot())
   state.mounted = Boolean(layout)
 }
 
-function updatePage(force = false): Promise<ProfileResult> {
+function clearPage() {
+  if (page?.retryTimer !== undefined) clearTimeout(page.retryTimer)
+  page?.controller.abort()
+  page = undefined
+  view.clear()
+}
+
+function updatePage(source: LookupSource = 'automatic'): Promise<ProfileResult> {
   const vmid = currentVmid()
   if (page && vmid === page.vmid && credential === page.credential) {
     if (page.pending) return page.pending
-    if (!force && page.result) {
+    if (source === 'automatic' && page.result) {
       renderPage(page)
       return Promise.resolve(page.result)
     }
   }
 
-  page?.controller.abort()
-  page = undefined
-  view.clear()
-  if (!vmid) return Promise.resolve({ message: '当前页面不是个人主页。' })
-  if (!credential) return Promise.resolve({ message: '请从脚本菜单发起扫码授权。' })
+  clearPage()
+  if (!vmid || !credential) {
+    waitingVmid = undefined
+    return Promise.resolve({
+      message: vmid ? '请从脚本菜单发起扫码授权。' : '当前页面不是个人主页。',
+    })
+  }
+  if (source === 'automatic' && !view.findTarget()) {
+    if (waitingVmid !== vmid) record('page.waitingForHeader', view.snapshot())
+    waitingVmid = vmid
+    return Promise.resolve({ message: '正在等待主页用户信息。' })
+  }
 
+  waitingVmid = undefined
   const state: Page = { vmid, credential, controller: new AbortController(), mounted: false }
   page = state
   state.pending = queryProfile(state).then((result) => {
@@ -98,12 +133,25 @@ function updatePage(force = false): Promise<ProfileResult> {
     if (page !== state || currentVmid() !== vmid) return { message: '主页已切换。' }
 
     state.result = result
-    record('space.result', { hasLocation: Boolean(result.location), message: result.message })
+    record('space.result', {
+      source,
+      hasLocation: Boolean(result.location),
+      message: result.message,
+    })
     renderPage(state)
     if (result.location && !state.mounted) {
       setTimeout(() => {
-        if (page === state && currentVmid() === vmid && !state.mounted) record('page.mountTimeout')
+        if (page === state && currentVmid() === vmid && !state.mounted) {
+          record('page.mountTimeout', view.snapshot())
+        }
       }, 8_000)
+    }
+    if (source === 'automatic' && result.retry) {
+      record('space.retryScheduled', { delayMs: profileRetryDelayMs })
+      state.retryTimer = setTimeout(() => {
+        state.retryTimer = undefined
+        if (page === state && currentVmid() === vmid) void updatePage('retry')
+      }, profileRetryDelayMs)
     }
     return result
   })
@@ -115,16 +163,16 @@ const authorize = createAuthorization(api, async (replacement) => {
   credential = replacement
   verifying = undefined
   record('credential.saved', { hasExpiry: credential.expiresAt !== undefined })
-  const result = await updatePage(true)
+  const result = await updatePage('authorization')
   return result.message
 })
 
 function schedulePageUpdate() {
-  if (scheduledFrame !== undefined) return
-  scheduledFrame = requestAnimationFrame(() => {
-    scheduledFrame = undefined
+  if (scheduledUpdate !== undefined) return
+  scheduledUpdate = setTimeout(() => {
+    scheduledUpdate = undefined
     void updatePage()
-  })
+  }, 0)
 }
 
 function registerMenu(label: string, handler: () => void | Promise<void>) {
@@ -150,7 +198,7 @@ function registerMenu(label: string, handler: () => void | Promise<void>) {
 registerMenu('扫码授权', authorize)
 registerMenu('测试当前主页', async () => {
   const testing = credential
-  const lookup = updatePage(true)
+  const lookup = updatePage('manual')
   if (!testing) {
     alert((await lookup).message)
     return
@@ -167,15 +215,23 @@ registerMenu('复制诊断信息', () => {
   alert('诊断信息已复制。')
 })
 
-const observer = new MutationObserver(schedulePageUpdate)
-observer.observe(document.body, {
-  childList: true,
-  subtree: true,
-  attributes: true,
-  attributeFilter: ['class'],
-})
+const observerRoot = document.documentElement ?? document.body
+if (observerRoot) {
+  new MutationObserver(schedulePageUpdate).observe(observerRoot, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'id'],
+  })
+}
 window.addEventListener('popstate', schedulePageUpdate)
-window.navigation?.addEventListener('currententrychange', schedulePageUpdate)
+try {
+  if (typeof window.navigation?.addEventListener === 'function') {
+    window.navigation.addEventListener('currententrychange', schedulePageUpdate)
+  }
+} catch {
+  // Navigation API is optional; fall back to popstate and MutationObserver.
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return
   const latest = loadCredential()
@@ -185,7 +241,9 @@ document.addEventListener('visibilitychange', () => {
   ) {
     credential = latest
     verifying = undefined
-    void updatePage(true)
+    void updatePage('credentialChanged')
+    return
   }
+  schedulePageUpdate()
 })
 void updatePage()
