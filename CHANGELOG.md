@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/maxchang3/BiliRevealForSpace/compare/v0.1.1...v0.1.2) (2026-12-03)
+
+### Bug Fixes
+
+- detect space header layout via biliMainHeader and expose DOM snapshot ([f969f39](https://github.com/maxchang3/BiliRevealForSpace/commit/f969f390e5fd0c3b762adccede2998d199463f33))
+- wait for space header, retry transient failures, and harden observers ([a6de227](https://github.com/maxchang3/BiliRevealForSpace/commit/a6de227eb34e013b824feaa3f9c28bc6aed956b7))
+
 ## [0.1.1](https://github.com/maxchang3/BiliRevealForSpace/compare/v0.1.0...v0.1.1) (2026-11-30)
 
 ### Bug Fixes
